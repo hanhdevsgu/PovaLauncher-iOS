@@ -16,6 +16,7 @@
 #import "LauncherPreferences.h"
 #import "MinecraftResourceUtils.h"
 #import "PLProfiles.h"
+#import "PovaLaptopKeyboardView.h"
 #import "SurfaceViewController.h"
 #import "TrackedTextField.h"
 #import "UIKit+hook.h"
@@ -38,6 +39,7 @@ static GameSurfaceView* pojavWindow;
 @property(nonatomic) NSDictionary* metadata;
 
 @property(nonatomic) TrackedTextField *inputTextField;
+@property(nonatomic) PovaLaptopKeyboardView *laptopKeyboardView;
 @property(nonatomic) NSMutableArray* swipeableButtons;
 @property(nonatomic) ControlButton* swipingButton;
 @property(nonatomic) UITouch *primaryTouch, *hotbarTouch;
@@ -835,11 +837,28 @@ static GameSurfaceView* pojavWindow;
                     if (held == 0) {
                         if (self.inputTextField.isFirstResponder) {
                             [self.inputTextField resignFirstResponder];
-                            self.inputTextField.alpha = 1.0f;
-                        } else {
-                            [self.inputTextField becomeFirstResponder];
-                            // Insert an undeletable space
-                            self.inputTextField.text = @" ";
+                        }
+                        if (!self.laptopKeyboardView) {
+                            PovaLaptopKeyboardView *kb = [[PovaLaptopKeyboardView alloc] initWithFrame:CGRectZero];
+                            kb.translatesAutoresizingMaskIntoConstraints = NO;
+                            kb.hidden = YES;
+                            __weak typeof(self) weakSelf = self;
+                            kb.onRequestClose = ^{
+                                weakSelf.laptopKeyboardView.hidden = YES;
+                            };
+                            [self.rootView addSubview:kb];
+                            UILayoutGuide *safe = self.rootView.safeAreaLayoutGuide;
+                            [NSLayoutConstraint activateConstraints:@[
+                                [kb.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:6],
+                                [kb.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-6],
+                                [kb.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-4],
+                                [kb.heightAnchor constraintEqualToConstant:214],
+                            ]];
+                            self.laptopKeyboardView = kb;
+                        }
+                        self.laptopKeyboardView.hidden = !self.laptopKeyboardView.hidden;
+                        if (!self.laptopKeyboardView.hidden) {
+                            [self.rootView bringSubviewToFront:self.laptopKeyboardView];
                         }
                     }
                     break;

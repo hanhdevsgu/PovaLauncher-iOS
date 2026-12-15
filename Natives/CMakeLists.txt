@@ -171,6 +171,7 @@ add_executable(PovaLauncher
   SurfaceViewController+LogView.m
   SurfaceViewController+Navigation.m
   TLauncherHomeViewController.m
+  PovaLaptopKeyboardView.m
   TrackedTextField.m
   egl_bridge.m
   input_bridge_v3.m
