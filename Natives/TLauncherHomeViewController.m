@@ -24,6 +24,7 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 @interface TLauncherHomeViewController () <UITextFieldDelegate, UIDocumentPickerDelegate, UIPopoverPresentationControllerDelegate>
 
 @property(nonatomic) UIView *headerView;
+@property(nonatomic) UILabel *headerVersionBadgeLabel;
 @property(nonatomic) UIView *launchCard;
 @property(nonatomic) NSLayoutConstraint *cardCenterYConstraint;
 
@@ -169,17 +170,17 @@ static NSString * const PovaTargetVersion = @"1.12.2";
     versionBadge.layer.borderWidth = 1;
     versionBadge.layer.borderColor = [[TLauncherHomeViewController emeraldBright] colorWithAlphaComponent:0.4].CGColor;
 
-    UILabel *versionBadgeLabel = [UILabel new];
-    versionBadgeLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    versionBadgeLabel.text = @"1.12.2";
-    versionBadgeLabel.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightBold];
-    versionBadgeLabel.textColor = [TLauncherHomeViewController emeraldBright];
-    [versionBadge addSubview:versionBadgeLabel];
+    self.headerVersionBadgeLabel = [UILabel new];
+    self.headerVersionBadgeLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.headerVersionBadgeLabel.text = @"1.12.2";
+    self.headerVersionBadgeLabel.font = [UIFont monospacedSystemFontOfSize:11 weight:UIFontWeightBold];
+    self.headerVersionBadgeLabel.textColor = [TLauncherHomeViewController emeraldBright];
+    [versionBadge addSubview:self.headerVersionBadgeLabel];
     [NSLayoutConstraint activateConstraints:@[
-        [versionBadgeLabel.topAnchor constraintEqualToAnchor:versionBadge.topAnchor constant:2],
-        [versionBadgeLabel.bottomAnchor constraintEqualToAnchor:versionBadge.bottomAnchor constant:-2],
-        [versionBadgeLabel.leadingAnchor constraintEqualToAnchor:versionBadge.leadingAnchor constant:7],
-        [versionBadgeLabel.trailingAnchor constraintEqualToAnchor:versionBadge.trailingAnchor constant:-7],
+        [self.headerVersionBadgeLabel.topAnchor constraintEqualToAnchor:versionBadge.topAnchor constant:2],
+        [self.headerVersionBadgeLabel.bottomAnchor constraintEqualToAnchor:versionBadge.bottomAnchor constant:-2],
+        [self.headerVersionBadgeLabel.leadingAnchor constraintEqualToAnchor:versionBadge.leadingAnchor constant:7],
+        [self.headerVersionBadgeLabel.trailingAnchor constraintEqualToAnchor:versionBadge.trailingAnchor constant:-7],
     ]];
 
     UIButton *btnControls = [self makeToolbarButtonWithTitle:@"Điều khiển" icon:@"gamecontroller.fill" action:@selector(actionOpenControls)];
@@ -187,10 +188,11 @@ static NSString * const PovaTargetVersion = @"1.12.2";
     [btnControls addGestureRecognizer:resetHold];
 
     UIButton *btnInstallJar = [self makeToolbarButtonWithTitle:@"Cài .jar" icon:@"shippingbox.fill" action:@selector(actionOpenJarInstaller)];
+    UIButton *btnMods = [self makeToolbarButtonWithTitle:@"Mods" icon:@"folder.fill" action:@selector(actionOpenModsManager:)];
     UIButton *btnSettings = [self makeToolbarButtonWithTitle:@"Cài đặt" icon:@"gearshape.fill" action:@selector(actionOpenSettings)];
     UIButton *btnLogs = [self makeToolbarButtonWithTitle:@"Nhật ký" icon:@"doc.text.fill" action:@selector(actionOpenLogs)];
 
-    UIStackView *toolbarStack = [[UIStackView alloc] initWithArrangedSubviews:@[btnControls, btnInstallJar, btnSettings, btnLogs]];
+    UIStackView *toolbarStack = [[UIStackView alloc] initWithArrangedSubviews:@[btnControls, btnInstallJar, btnMods, btnSettings, btnLogs]];
     toolbarStack.translatesAutoresizingMaskIntoConstraints = NO;
     toolbarStack.axis = UILayoutConstraintAxisHorizontal;
     toolbarStack.spacing = 6;
@@ -587,32 +589,20 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 }
 
 - (NSString *)activeSelectedVersionId {
-    [PLProfiles updateCurrent];
-    NSDictionary *profile = PLProfiles.current.profiles[PLProfiles.current.selectedProfileName];
-    NSString *ver = profile[@"lastVersionId"];
-    if (ver.length == 0) {
-        return PovaTargetVersion;
-    }
+    NSString *saved = [[NSUserDefaults standardUserDefaults] stringForKey:@"pova.selected_version"];
     NSArray<NSString *> *avail = [self availableInstalledVersions];
-    if (![avail containsObject:ver]) {
-        return PovaTargetVersion;
+    if (saved.length > 0 && [avail containsObject:saved]) {
+        return saved;
     }
-    return ver;
+    return PovaTargetVersion;
 }
 
 - (void)setActiveSelectedVersionId:(NSString *)versionId {
     if (versionId.length == 0) {
         versionId = PovaTargetVersion;
     }
-    [PLProfiles updateCurrent];
-    NSString *profileKey = PLProfiles.current.selectedProfileName ?: PovaTargetVersion;
-    NSMutableDictionary *profile = [PLProfiles.current.profiles[profileKey] mutableCopy];
-    if (!profile) {
-        profile = [NSMutableDictionary dictionary];
-    }
-    profile[@"lastVersionId"] = versionId;
-    PLProfiles.current.profiles[profileKey] = profile;
-    [PLProfiles.current save];
+    [[NSUserDefaults standardUserDefaults] setObject:versionId forKey:@"pova.selected_version"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
     [self refreshVersionSubtitle];
 }
 
@@ -640,6 +630,7 @@ static NSString * const PovaTargetVersion = @"1.12.2";
     [PLProfiles updateCurrent];
     NSString *selectedVer = [self activeSelectedVersionId];
     NSArray<NSString *> *allVers = [self availableInstalledVersions];
+    self.headerVersionBadgeLabel.text = selectedVer;
     self.versionTitleLabel.text = allVers.count > 1
         ? [NSString stringWithFormat:@"%@ ▾", selectedVer]
         : [NSString stringWithFormat:@"Release %@ ▾", selectedVer];
@@ -709,36 +700,66 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentAtURL:(NSURL *)url {
     NSString *fileName = url.lastPathComponent ?: @"mod.jar";
-    UIAlertController *choice = [UIAlertController alertControllerWithTitle:fileName
-                                                                    message:@"Chọn cách xử lý tệp .jar này:"
-                                                             preferredStyle:UIAlertControllerStyleAlert];
-    [choice addAction:[UIAlertAction actionWithTitle:@"Chạy bộ cài (Forge / OptiFine Installer)" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-        JavaGUIViewController *vc = [[JavaGUIViewController alloc] init];
-        vc.filepath = url.path;
-        [vc setHitEnterAfterWindowShown:NO];
-        if (!vc.requiredJavaVersion) {
-            return;
+    NSString *gameDir = getenv("GAME_DIR") ? @(getenv("GAME_DIR")) : @"";
+    NSString *modsDir = [gameDir stringByAppendingPathComponent:@"mods"];
+    NSError *err = nil;
+    [NSFileManager.defaultManager createDirectoryAtPath:modsDir withIntermediateDirectories:YES attributes:nil error:&err];
+    NSString *destPath = [modsDir stringByAppendingPathComponent:fileName];
+    [NSFileManager.defaultManager removeItemAtPath:destPath error:nil];
+    if ([NSFileManager.defaultManager copyItemAtPath:url.path toPath:destPath error:&err]) {
+        showDialog(@"Đã nạp Mod", [NSString stringWithFormat:@"Đã tự động nạp %@ vào thư mục mods/.\nBấm nút 'Mods' ở thanh trên để xem hoặc xóa mod.", fileName]);
+    } else {
+        showDialog(@"Lỗi nạp Mod", err.localizedDescription ?: @"Không thể chép tệp .jar vào thư mục mods/.");
+    }
+}
+
+- (void)actionOpenModsManager:(UIButton *)sender {
+    NSString *gameDir = getenv("GAME_DIR") ? @(getenv("GAME_DIR")) : @"";
+    NSString *modsDir = [gameDir stringByAppendingPathComponent:@"mods"];
+    [NSFileManager.defaultManager createDirectoryAtPath:modsDir withIntermediateDirectories:YES attributes:nil error:nil];
+    NSArray<NSString *> *entries = [NSFileManager.defaultManager contentsOfDirectoryAtPath:modsDir error:nil];
+    NSMutableArray<NSString *> *jars = [NSMutableArray array];
+    for (NSString *e in entries) {
+        if ([e.lowercaseString hasSuffix:@".jar"]) {
+            [jars addObject:e];
         }
-        [self runAfterJITEnabled:^{
-            vc.modalPresentationStyle = UIModalPresentationFullScreen;
-            [self presentViewController:vc animated:YES completion:nil];
-        }];
-    }]];
-    [choice addAction:[UIAlertAction actionWithTitle:@"Chép vào thư mục mods/" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-        NSString *gameDir = getenv("GAME_DIR") ? @(getenv("GAME_DIR")) : @"";
-        NSString *modsDir = [gameDir stringByAppendingPathComponent:@"mods"];
-        NSError *err = nil;
-        [NSFileManager.defaultManager createDirectoryAtPath:modsDir withIntermediateDirectories:YES attributes:nil error:&err];
-        NSString *destPath = [modsDir stringByAppendingPathComponent:fileName];
-        [NSFileManager.defaultManager removeItemAtPath:destPath error:nil];
-        if ([NSFileManager.defaultManager copyItemAtPath:url.path toPath:destPath error:&err]) {
-            showDialog(@"Đã chép Mod", [NSString stringWithFormat:@"Đã lưu %@ vào mods/.\nNhớ chọn bản Forge 1.12.2 để chạy mod.", fileName]);
-        } else {
-            showDialog(@"Lỗi chép Mod", err.localizedDescription ?: @"Không thể chép tệp .jar vào thư mục mods/.");
-        }
-    }]];
-    [choice addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:choice animated:YES completion:nil];
+    }
+    [jars sortUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
+
+    NSString *msg = jars.count > 0
+        ? [NSString stringWithFormat:@"Đang có %lu mod trong mods/. Chạm vào mod để xóa:", (unsigned long)jars.count]
+        : @"Thư mục mods/ đang trống. Bấm 'Cài .jar' để nạp mod.";
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Quản lý thư mục Mods"
+                                                                   message:msg
+                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+    __weak typeof(self) weakSelf = self;
+    for (NSString *modName in jars) {
+        NSString *fullPath = [modsDir stringByAppendingPathComponent:modName];
+        NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:fullPath error:nil];
+        unsigned long long sz = [attrs[NSFileSize] unsignedLongLongValue];
+        NSString *sizeText = sz >= 1048576
+            ? [NSString stringWithFormat:@"%.1f MB", sz / 1048576.0]
+            : [NSString stringWithFormat:@"%llu KB", MAX(1ULL, sz / 1024ULL)];
+        NSString *rowTitle = [NSString stringWithFormat:@"Xóa: %@ (%@)", modName, sizeText];
+        [sheet addAction:[UIAlertAction actionWithTitle:rowTitle style:UIAlertActionStyleDestructive handler:^(UIAlertAction * _Nonnull action) {
+            [NSFileManager.defaultManager removeItemAtPath:fullPath error:nil];
+            [weakSelf actionOpenModsManager:sender];
+        }]];
+    }
+    if (jars.count > 1) {
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Xóa tất cả Mods" style:UIAlertActionStyleDestructive handler:^(UIAlertAction * _Nonnull action) {
+            for (NSString *modName in jars) {
+                [NSFileManager.defaultManager removeItemAtPath:[modsDir stringByAppendingPathComponent:modName] error:nil];
+            }
+            showDialog(@"Đã dọn Mods", @"Đã xóa toàn bộ mod trong thư mục mods/.");
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
+    if (sheet.popoverPresentationController) {
+        sheet.popoverPresentationController.sourceView = sender;
+        sheet.popoverPresentationController.sourceRect = sender.bounds;
+    }
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)actionOpenSettings {
