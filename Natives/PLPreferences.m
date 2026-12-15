@@ -58,10 +58,10 @@
                 @"17": @"internal",
                 @"21": @"internal"
             }.mutableCopy,
-            @"java_args": @"",
+            @"java_args": @"-XX:TieredStopAtLevel=1 -XX:CICompilerCount=1 -XX:ReservedCodeCacheSize=48m",
             @"env_variables": @"",
-            @"auto_ram": @(!getEntitlementValue(@"com.apple.private.memorystatus")),
-            @"allocated_memory": [NSNumber numberWithFloat:roundf((NSProcessInfo.processInfo.physicalMemory / 1048576) * 0.25)]
+            @"auto_ram": @NO,
+            @"allocated_memory": @768
         }.mutableCopy,
         @"internal": @{
             @"isolated": @NO,
@@ -81,10 +81,10 @@
         defaults[@"java"][@"manage_runtime"] = @""; // stub
         defaults[@"debug"] = @{
             @"debug_always_attached_jit": @NO,
-            @"debug_skip_wait_jit": @NO,
+            @"debug_skip_wait_jit": @YES,
             @"debug_hide_home_indicator": @NO,
             @"debug_ipad_ui": @(realUIIdiom == UIUserInterfaceIdiomPad),
-            @"debug_auto_correction": @YES,
+            @"debug_auto_correction": @NO,
             @"debug_show_layout_bounds": @NO,
             @"debug_show_layout_overlap": @NO
         }.mutableCopy;

@@ -269,6 +269,9 @@ static NSString * const PovaTargetVersion = @"1.12.2";
     self.idleVersionStack.translatesAutoresizingMaskIntoConstraints = NO;
     self.idleVersionStack.axis = UILayoutConstraintAxisVertical;
     self.idleVersionStack.spacing = 2;
+    self.idleVersionStack.userInteractionEnabled = YES;
+    UITapGestureRecognizer *verTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(actionPickInstalledVersion:)];
+    [self.idleVersionStack addGestureRecognizer:verTap];
     [self.launchCard addSubview:self.idleVersionStack];
 
     self.downloadStatusLabel = [UILabel new];
@@ -522,14 +525,85 @@ static NSString * const PovaTargetVersion = @"1.12.2";
     return names;
 }
 
+- (NSArray<NSString *> *)availableInstalledVersions {
+    NSMutableArray<NSString *> *versions = [NSMutableArray arrayWithObject:PovaTargetVersion];
+    NSString *gameDir = getenv("GAME_DIR") ? @(getenv("GAME_DIR")) : @"";
+    NSString *versionsDir = [gameDir stringByAppendingPathComponent:@"versions"];
+    NSArray<NSString *> *entries = [NSFileManager.defaultManager contentsOfDirectoryAtPath:versionsDir error:nil];
+    for (NSString *entry in entries) {
+        if ([entry isEqualToString:PovaTargetVersion]) {
+            continue;
+        }
+        NSString *jsonPath = [NSString stringWithFormat:@"%@/%@/%@.json", versionsDir, entry, entry];
+        if ([NSFileManager.defaultManager fileExistsAtPath:jsonPath]) {
+            [versions addObject:entry];
+        }
+    }
+    return versions;
+}
+
+- (NSString *)activeSelectedVersionId {
+    [PLProfiles updateCurrent];
+    NSDictionary *profile = PLProfiles.current.profiles[PLProfiles.current.selectedProfileName];
+    NSString *ver = profile[@"lastVersionId"];
+    if (ver.length == 0) {
+        return PovaTargetVersion;
+    }
+    NSArray<NSString *> *avail = [self availableInstalledVersions];
+    if (![avail containsObject:ver]) {
+        return PovaTargetVersion;
+    }
+    return ver;
+}
+
+- (void)setActiveSelectedVersionId:(NSString *)versionId {
+    if (versionId.length == 0) {
+        versionId = PovaTargetVersion;
+    }
+    [PLProfiles updateCurrent];
+    NSString *profileKey = PLProfiles.current.selectedProfileName ?: PovaTargetVersion;
+    NSMutableDictionary *profile = [PLProfiles.current.profiles[profileKey] mutableCopy];
+    if (!profile) {
+        profile = [NSMutableDictionary dictionary];
+    }
+    profile[@"lastVersionId"] = versionId;
+    PLProfiles.current.profiles[profileKey] = profile;
+    [PLProfiles.current save];
+    [self refreshVersionSubtitle];
+}
+
+- (void)actionPickInstalledVersion:(id)sender {
+    NSArray<NSString *> *versions = [self availableInstalledVersions];
+    NSString *currentVer = [self activeSelectedVersionId];
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Chọn phiên bản (Vanilla / Forge / OptiFine)"
+                                                                   message:@"Cài thêm Forge hoặc OptiFine 1.12.2 bằng nút 'Cài .jar' ở thanh trên."
+                                                            preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSString *ver in versions) {
+        NSString *title = [ver isEqualToString:currentVer] ? [NSString stringWithFormat:@"✓ %@", ver] : ver;
+        [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+            [self setActiveSelectedVersionId:ver];
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Đóng" style:UIAlertActionStyleCancel handler:nil]];
+    if (sheet.popoverPresentationController) {
+        sheet.popoverPresentationController.sourceView = self.idleVersionStack;
+        sheet.popoverPresentationController.sourceRect = self.idleVersionStack.bounds;
+    }
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
 - (void)refreshVersionSubtitle {
     [PLProfiles updateCurrent];
+    NSString *selectedVer = [self activeSelectedVersionId];
+    NSArray<NSString *> *allVers = [self availableInstalledVersions];
+    self.versionTitleLabel.text = allVers.count > 1
+        ? [NSString stringWithFormat:@"%@ ▾", selectedVer]
+        : [NSString stringWithFormat:@"Release %@ ▾", selectedVer];
     NSString *gameDir = getenv("GAME_DIR") ? @(getenv("GAME_DIR")) : @"";
-    NSString *jarPath = [NSString stringWithFormat:@"%@/versions/%@/%@.jar", gameDir, PovaTargetVersion, PovaTargetVersion];
-    NSString *jsonPath = [NSString stringWithFormat:@"%@/versions/%@/%@.json", gameDir, PovaTargetVersion, PovaTargetVersion];
-    BOOL installed = [NSFileManager.defaultManager fileExistsAtPath:jarPath] && [NSFileManager.defaultManager fileExistsAtPath:jsonPath];
+    NSString *jsonPath = [NSString stringWithFormat:@"%@/versions/%@/%@.json", gameDir, selectedVer, selectedVer];
+    BOOL installed = [NSFileManager.defaultManager fileExistsAtPath:jsonPath];
     self.versionSubtitleLabel.text = installed
-        ? @"Offline • Đã sẵn sàng (Server PC: Multiplayer)"
+        ? @"Offline • Chạm để đổi bản (Forge/OptiFine)"
         : @"Offline • Sẽ tự tải 1.12.2 khi bấm CHƠI GAME";
 }
 
@@ -590,16 +664,37 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentAtURL:(NSURL *)url {
-    JavaGUIViewController *vc = [[JavaGUIViewController alloc] init];
-    vc.filepath = url.path;
-    [vc setHitEnterAfterWindowShown:NO];
-    if (!vc.requiredJavaVersion) {
-        return;
-    }
-    [self runAfterJITEnabled:^{
-        vc.modalPresentationStyle = UIModalPresentationFullScreen;
-        [self presentViewController:vc animated:YES completion:nil];
-    }];
+    NSString *fileName = url.lastPathComponent ?: @"mod.jar";
+    UIAlertController *choice = [UIAlertController alertControllerWithTitle:fileName
+                                                                    message:@"Chọn cách xử lý tệp .jar này:"
+                                                             preferredStyle:UIAlertControllerStyleAlert];
+    [choice addAction:[UIAlertAction actionWithTitle:@"Chạy bộ cài (Forge / OptiFine Installer)" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        JavaGUIViewController *vc = [[JavaGUIViewController alloc] init];
+        vc.filepath = url.path;
+        [vc setHitEnterAfterWindowShown:NO];
+        if (!vc.requiredJavaVersion) {
+            return;
+        }
+        [self runAfterJITEnabled:^{
+            vc.modalPresentationStyle = UIModalPresentationFullScreen;
+            [self presentViewController:vc animated:YES completion:nil];
+        }];
+    }]];
+    [choice addAction:[UIAlertAction actionWithTitle:@"Chép vào thư mục mods/" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        NSString *gameDir = getenv("GAME_DIR") ? @(getenv("GAME_DIR")) : @"";
+        NSString *modsDir = [gameDir stringByAppendingPathComponent:@"mods"];
+        NSError *err = nil;
+        [NSFileManager.defaultManager createDirectoryAtPath:modsDir withIntermediateDirectories:YES attributes:nil error:&err];
+        NSString *destPath = [modsDir stringByAppendingPathComponent:fileName];
+        [NSFileManager.defaultManager removeItemAtPath:destPath error:nil];
+        if ([NSFileManager.defaultManager copyItemAtPath:url.path toPath:destPath error:&err]) {
+            showDialog(@"Đã chép Mod", [NSString stringWithFormat:@"Đã lưu %@ vào mods/.\nNhớ chọn bản Forge 1.12.2 để chạy mod.", fileName]);
+        } else {
+            showDialog(@"Lỗi chép Mod", err.localizedDescription ?: @"Không thể chép tệp .jar vào thư mục mods/.");
+        }
+    }]];
+    [choice addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:choice animated:YES completion:nil];
 }
 
 - (void)actionOpenSettings {
@@ -698,12 +793,21 @@ static NSString * const PovaTargetVersion = @"1.12.2";
     self.lastSpeedSampleTime = 0;
     self.lastCompletedBytes = 0;
 
-    NSDictionary *versionObject = @{
-        @"id": PovaTargetVersion,
-        @"type": @"release",
-        @"url": @"https://piston-meta.mojang.com/v1/packages/832d95b9f40699d4961394dcf6cf549e65f15dc5/1.12.2.json",
-        @"sha1": @"832d95b9f40699d4961394dcf6cf549e65f15dc5"
-    };
+    NSString *selectedVer = [self activeSelectedVersionId];
+    NSDictionary *versionObject;
+    if ([selectedVer isEqualToString:PovaTargetVersion]) {
+        versionObject = @{
+            @"id": PovaTargetVersion,
+            @"type": @"release",
+            @"url": @"https://piston-meta.mojang.com/v1/packages/832d95b9f40699d4961394dcf6cf549e65f15dc5/1.12.2.json",
+            @"sha1": @"832d95b9f40699d4961394dcf6cf549e65f15dc5"
+        };
+    } else {
+        versionObject = @{
+            @"id": selectedVer,
+            @"type": @"release"
+        };
+    }
 
     self.downloadTask = [MinecraftResourceDownloadTask new];
     __weak typeof(self) weakSelf = self;
