@@ -29,7 +29,6 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 
 @property(nonatomic) UIImageView *avatarImageView;
 @property(nonatomic) UITextField *usernameField;
-@property(nonatomic) UIButton *addAccountButton;
 @property(nonatomic) UIButton *accountListButton;
 @property(nonatomic) UIButton *rememberUsernameButton;
 
@@ -245,13 +244,6 @@ static NSString * const PovaTargetVersion = @"1.12.2";
     self.usernameField.clearButtonMode = UITextFieldViewModeWhileEditing;
     self.usernameField.delegate = self;
 
-    self.addAccountButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    self.addAccountButton.translatesAutoresizingMaskIntoConstraints = NO;
-    UIImageSymbolConfiguration *plusCfg = [UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold];
-    [self.addAccountButton setImage:[UIImage systemImageNamed:@"plus.circle.fill" withConfiguration:plusCfg] forState:UIControlStateNormal];
-    self.addAccountButton.tintColor = [TLauncherHomeViewController emeraldBright];
-    [self.addAccountButton addTarget:self action:@selector(actionAddOfflineAccountSet:) forControlEvents:UIControlEventTouchUpInside];
-
     self.accountListButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.accountListButton.translatesAutoresizingMaskIntoConstraints = NO;
     UIImageSymbolConfiguration *chevCfg = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold];
@@ -261,7 +253,6 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 
     [accountContainer addSubview:self.avatarImageView];
     [accountContainer addSubview:self.usernameField];
-    [accountContainer addSubview:self.addAccountButton];
     [accountContainer addSubview:self.accountListButton];
 
     self.rememberUsernameButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -394,17 +385,12 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 
         [self.usernameField.leadingAnchor constraintEqualToAnchor:self.avatarImageView.trailingAnchor constant:10],
         [self.usernameField.centerYAnchor constraintEqualToAnchor:accountContainer.centerYAnchor],
-        [self.usernameField.trailingAnchor constraintEqualToAnchor:self.addAccountButton.leadingAnchor constant:-4],
-
-        [self.addAccountButton.trailingAnchor constraintEqualToAnchor:self.accountListButton.leadingAnchor constant:-2],
-        [self.addAccountButton.centerYAnchor constraintEqualToAnchor:accountContainer.centerYAnchor],
-        [self.addAccountButton.widthAnchor constraintEqualToConstant:30],
-        [self.addAccountButton.heightAnchor constraintEqualToConstant:30],
+        [self.usernameField.trailingAnchor constraintEqualToAnchor:self.accountListButton.leadingAnchor constant:-6],
 
         [self.accountListButton.trailingAnchor constraintEqualToAnchor:accountContainer.trailingAnchor constant:-6],
         [self.accountListButton.centerYAnchor constraintEqualToAnchor:accountContainer.centerYAnchor],
-        [self.accountListButton.widthAnchor constraintEqualToConstant:30],
-        [self.accountListButton.heightAnchor constraintEqualToConstant:30],
+        [self.accountListButton.widthAnchor constraintEqualToConstant:32],
+        [self.accountListButton.heightAnchor constraintEqualToConstant:32],
 
         // Remember Username checkbox row
         [self.rememberUsernameButton.topAnchor constraintEqualToAnchor:accountContainer.bottomAnchor constant:8],
@@ -543,44 +529,6 @@ static NSString * const PovaTargetVersion = @"1.12.2";
         }
     }
     [self updateRememberUsernameCheckboxUI];
-}
-
-- (void)actionAddOfflineAccountSet:(UIButton *)sender {
-    [self dismissKeyboard];
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Tạo bộ tài khoản Offline"
-                                                                   message:@"Nhập 1 hoặc nhiều Username (cách nhau bằng dấu phẩy, mỗi tên 3–16 ký tự A-Z, 0-9, _)."
-                                                            preferredStyle:UIAlertControllerStyleAlert];
-    [alert addTextFieldWithConfigurationHandler:^(UITextField * _Nonnull tf) {
-        tf.placeholder = @"VD: Steve, Alex, Player_01";
-        tf.autocorrectionType = UITextAutocorrectionTypeNo;
-        tf.autocapitalizationType = UITextAutocapitalizationTypeNone;
-    }];
-    __weak typeof(self) weakSelf = self;
-    [alert addAction:[UIAlertAction actionWithTitle:@"Lưu bộ acc" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
-        NSString *raw = alert.textFields.firstObject.text ?: @"";
-        NSArray<NSString *> *parts = [raw componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@",;\n"]];
-        NSMutableArray<NSString *> *added = [NSMutableArray array];
-        for (NSString *part in parts) {
-            NSString *name = [part stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-            if ([TLauncherHomeViewController isValidOfflineUsername:name]) {
-                LocalAuthenticator *auth = [[LocalAuthenticator alloc] initWithInput:name];
-                [auth loginWithCallback:nil];
-                [added addObject:name];
-            }
-        }
-        if (added.count == 0) {
-            showDialog(@"Không hợp lệ", @"Chưa có tên nào hợp lệ (3–16 ký tự A-Z, 0-9, _).");
-            return;
-        }
-        NSString *lastAdded = added.lastObject;
-        weakSelf.usernameField.text = lastAdded;
-        if ([weakSelf isRememberUsernameEnabled]) {
-            setPrefObject(@"internal.selected_account", lastAdded);
-        }
-        showDialog(@"Đã tạo bộ tài khoản", [NSString stringWithFormat:@"Đã lưu %lu tài khoản: %@\nBấm mũi tên ⌃⌄ cạnh ô Username để đổi nhanh.", (unsigned long)added.count, [added componentsJoinedByString:@", "]]);
-    }]];
-    [alert addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)restoreInitialOfflineAccount {
