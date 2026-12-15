@@ -29,7 +29,9 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 
 @property(nonatomic) UIImageView *avatarImageView;
 @property(nonatomic) UITextField *usernameField;
+@property(nonatomic) UIButton *addAccountButton;
 @property(nonatomic) UIButton *accountListButton;
+@property(nonatomic) UIButton *rememberUsernameButton;
 
 @property(nonatomic) UIStackView *idleVersionStack;
 @property(nonatomic) UILabel *versionTitleLabel;
@@ -243,6 +245,13 @@ static NSString * const PovaTargetVersion = @"1.12.2";
     self.usernameField.clearButtonMode = UITextFieldViewModeWhileEditing;
     self.usernameField.delegate = self;
 
+    self.addAccountButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.addAccountButton.translatesAutoresizingMaskIntoConstraints = NO;
+    UIImageSymbolConfiguration *plusCfg = [UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold];
+    [self.addAccountButton setImage:[UIImage systemImageNamed:@"plus.circle.fill" withConfiguration:plusCfg] forState:UIControlStateNormal];
+    self.addAccountButton.tintColor = [TLauncherHomeViewController emeraldBright];
+    [self.addAccountButton addTarget:self action:@selector(actionAddOfflineAccountSet:) forControlEvents:UIControlEventTouchUpInside];
+
     self.accountListButton = [UIButton buttonWithType:UIButtonTypeSystem];
     self.accountListButton.translatesAutoresizingMaskIntoConstraints = NO;
     UIImageSymbolConfiguration *chevCfg = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold];
@@ -252,7 +261,18 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 
     [accountContainer addSubview:self.avatarImageView];
     [accountContainer addSubview:self.usernameField];
+    [accountContainer addSubview:self.addAccountButton];
     [accountContainer addSubview:self.accountListButton];
+
+    self.rememberUsernameButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    self.rememberUsernameButton.translatesAutoresizingMaskIntoConstraints = NO;
+    self.rememberUsernameButton.titleLabel.font = [UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
+    self.rememberUsernameButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    self.rememberUsernameButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 6);
+    self.rememberUsernameButton.titleEdgeInsets = UIEdgeInsetsMake(0, 6, 0, 0);
+    [self.rememberUsernameButton addTarget:self action:@selector(actionToggleRememberUsername:) forControlEvents:UIControlEventTouchUpInside];
+    [self updateRememberUsernameCheckboxUI];
+    [self.launchCard addSubview:self.rememberUsernameButton];
 
     // Row 2 Left: Version Info OR Progress Bar
     self.versionTitleLabel = [UILabel new];
@@ -374,15 +394,26 @@ static NSString * const PovaTargetVersion = @"1.12.2";
 
         [self.usernameField.leadingAnchor constraintEqualToAnchor:self.avatarImageView.trailingAnchor constant:10],
         [self.usernameField.centerYAnchor constraintEqualToAnchor:accountContainer.centerYAnchor],
-        [self.usernameField.trailingAnchor constraintEqualToAnchor:self.accountListButton.leadingAnchor constant:-6],
+        [self.usernameField.trailingAnchor constraintEqualToAnchor:self.addAccountButton.leadingAnchor constant:-4],
+
+        [self.addAccountButton.trailingAnchor constraintEqualToAnchor:self.accountListButton.leadingAnchor constant:-2],
+        [self.addAccountButton.centerYAnchor constraintEqualToAnchor:accountContainer.centerYAnchor],
+        [self.addAccountButton.widthAnchor constraintEqualToConstant:30],
+        [self.addAccountButton.heightAnchor constraintEqualToConstant:30],
 
         [self.accountListButton.trailingAnchor constraintEqualToAnchor:accountContainer.trailingAnchor constant:-6],
         [self.accountListButton.centerYAnchor constraintEqualToAnchor:accountContainer.centerYAnchor],
-        [self.accountListButton.widthAnchor constraintEqualToConstant:32],
-        [self.accountListButton.heightAnchor constraintEqualToConstant:32],
+        [self.accountListButton.widthAnchor constraintEqualToConstant:30],
+        [self.accountListButton.heightAnchor constraintEqualToConstant:30],
+
+        // Remember Username checkbox row
+        [self.rememberUsernameButton.topAnchor constraintEqualToAnchor:accountContainer.bottomAnchor constant:8],
+        [self.rememberUsernameButton.leadingAnchor constraintEqualToAnchor:self.launchCard.leadingAnchor constant:16],
+        [self.rememberUsernameButton.trailingAnchor constraintLessThanOrEqualToAnchor:self.launchCard.trailingAnchor constant:-16],
+        [self.rememberUsernameButton.heightAnchor constraintEqualToConstant:24],
 
         // Play button bottom-right inside card
-        [self.playButton.topAnchor constraintEqualToAnchor:accountContainer.bottomAnchor constant:12],
+        [self.playButton.topAnchor constraintEqualToAnchor:self.rememberUsernameButton.bottomAnchor constant:10],
         [self.playButton.trailingAnchor constraintEqualToAnchor:self.launchCard.trailingAnchor constant:-14],
         [self.playButton.bottomAnchor constraintEqualToAnchor:self.launchCard.bottomAnchor constant:-14],
         [self.playButton.widthAnchor constraintEqualToConstant:164],
@@ -484,7 +515,80 @@ static NSString * const PovaTargetVersion = @"1.12.2";
     return [regex firstMatchInString:username options:0 range:NSMakeRange(0, username.length)] != nil;
 }
 
+- (BOOL)isRememberUsernameEnabled {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:@"pova.remember_username"];
+}
+
+- (void)updateRememberUsernameCheckboxUI {
+    BOOL checked = [self isRememberUsernameEnabled];
+    UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightSemibold];
+    NSString *iconName = checked ? @"checkmark.square.fill" : @"square";
+    [self.rememberUsernameButton setImage:[UIImage systemImageNamed:iconName withConfiguration:cfg] forState:UIControlStateNormal];
+    [self.rememberUsernameButton setTitle:@"Lưu Username" forState:UIControlStateNormal];
+    UIColor *tint = checked ? [TLauncherHomeViewController emeraldBright] : [TLauncherHomeViewController textMuted];
+    self.rememberUsernameButton.tintColor = tint;
+    [self.rememberUsernameButton setTitleColor:tint forState:UIControlStateNormal];
+}
+
+- (void)actionToggleRememberUsername:(UIButton *)sender {
+    BOOL nextState = ![self isRememberUsernameEnabled];
+    [[NSUserDefaults standardUserDefaults] setBool:nextState forKey:@"pova.remember_username"];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    if (!nextState) {
+        setPrefObject(@"internal.selected_account", @"");
+    } else {
+        NSString *trimmed = [(self.usernameField.text ?: @"") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        if ([TLauncherHomeViewController isValidOfflineUsername:trimmed]) {
+            setPrefObject(@"internal.selected_account", trimmed);
+        }
+    }
+    [self updateRememberUsernameCheckboxUI];
+}
+
+- (void)actionAddOfflineAccountSet:(UIButton *)sender {
+    [self dismissKeyboard];
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Tạo bộ tài khoản Offline"
+                                                                   message:@"Nhập 1 hoặc nhiều Username (cách nhau bằng dấu phẩy, mỗi tên 3–16 ký tự A-Z, 0-9, _)."
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField * _Nonnull tf) {
+        tf.placeholder = @"VD: Steve, Alex, Player_01";
+        tf.autocorrectionType = UITextAutocorrectionTypeNo;
+        tf.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    }];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"Lưu bộ acc" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        NSString *raw = alert.textFields.firstObject.text ?: @"";
+        NSArray<NSString *> *parts = [raw componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@",;\n"]];
+        NSMutableArray<NSString *> *added = [NSMutableArray array];
+        for (NSString *part in parts) {
+            NSString *name = [part stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if ([TLauncherHomeViewController isValidOfflineUsername:name]) {
+                LocalAuthenticator *auth = [[LocalAuthenticator alloc] initWithInput:name];
+                [auth loginWithCallback:nil];
+                [added addObject:name];
+            }
+        }
+        if (added.count == 0) {
+            showDialog(@"Không hợp lệ", @"Chưa có tên nào hợp lệ (3–16 ký tự A-Z, 0-9, _).");
+            return;
+        }
+        NSString *lastAdded = added.lastObject;
+        weakSelf.usernameField.text = lastAdded;
+        if ([weakSelf isRememberUsernameEnabled]) {
+            setPrefObject(@"internal.selected_account", lastAdded);
+        }
+        showDialog(@"Đã tạo bộ tài khoản", [NSString stringWithFormat:@"Đã lưu %lu tài khoản: %@\nBấm mũi tên ⌃⌄ cạnh ô Username để đổi nhanh.", (unsigned long)added.count, [added componentsJoinedByString:@", "]]);
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"Hủy" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 - (void)restoreInitialOfflineAccount {
+    [self updateRememberUsernameCheckboxUI];
+    if (![self isRememberUsernameEnabled]) {
+        self.usernameField.text = @"";
+        return;
+    }
     NSString *savedSelected = getPrefObject(@"internal.selected_account");
     if (savedSelected.length > 0 && ![savedSelected hasPrefix:@"Demo."]) {
         id loaded = [BaseAuthenticator loadSavedName:savedSelected];
@@ -493,15 +597,7 @@ static NSString * const PovaTargetVersion = @"1.12.2";
             return;
         }
     }
-    NSArray<NSString *> *offlineAccounts = [self savedOfflineUsernames];
-    if (offlineAccounts.count > 0) {
-        NSString *first = offlineAccounts.firstObject;
-        [BaseAuthenticator loadSavedName:first];
-        setPrefObject(@"internal.selected_account", first);
-        self.usernameField.text = first;
-    } else {
-        self.usernameField.text = @"Player";
-    }
+    self.usernameField.text = @"";
 }
 
 - (NSArray<NSString *> *)savedOfflineUsernames {
@@ -778,7 +874,11 @@ static NSString * const PovaTargetVersion = @"1.12.2";
             return;
         }
 
-        setPrefObject(@"internal.selected_account", trimmed);
+        if ([self isRememberUsernameEnabled]) {
+            setPrefObject(@"internal.selected_account", trimmed);
+        } else {
+            setPrefObject(@"internal.selected_account", @"");
+        }
         self.usernameField.text = trimmed;
         [self startDownloadAndLaunch1122];
     }];
